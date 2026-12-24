@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>My Wallet</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#1b1d22;--muted:#a7a9b0;--line:#30323a;--accent:#d8d9de}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:auto;padding:26px 16px 100px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.kicker{font-size:11px;letter-spacing:2px;color:#aeb0b8;font-weight:700}.title{font-size:28px;font-weight:750;margin-top:3px}
+button{border:0;border-radius:14px;padding:12px 15px;background:#f2f2f4;color:#17181b;font-weight:700;font-size:14px}
+.summary{background:linear-gradient(135deg,#24262c,#15161a);border:1px solid #33353c;border-radius:25px;padding:22px;margin-bottom:22px}
+.label{font-size:11px;letter-spacing:1.5px;color:#b7b8bf;font-weight:700}.total{font-size:32px;font-weight:800;margin:10px 0 16px}
+.totals{display:flex;gap:10px}.mini{background:#3a3c42;border:1px solid #5b5d64;border-radius:18px;padding:11px 13px;flex:1;min-width:0}.mini small{display:block;color:#ddd;font-size:12px}.mini strong{display:block;margin-top:4px;font-size:16px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin:24px 2px 13px}.toolbar h2{font-size:18px;margin:0}.muted{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.card{position:relative;overflow:hidden;min-height:142px;border-radius:19px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(135deg,var(--c1,#1e4c9a),var(--c2,#071d53));border:1px solid #ffffff22;box-shadow:0 8px 22px #0005}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}.card:has(img)::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0008,#0002);z-index:0}
+.card>*:not(img){position:relative;z-index:1}.card-name{font-size:17px;font-weight:800;text-shadow:0 1px 5px #0008}.card-bottom{display:flex;justify-content:space-between;align-items:end;gap:6px}.balance-label{font-size:9px;letter-spacing:1.4px;font-weight:800;color:#ffffffc9}.balance{font-size:18px;font-weight:800;margin-top:3px;text-shadow:0 1px 5px #0008}.currency{font-size:10px;color:#fff}.dots{background:#0008;color:white;padding:6px 9px;border-radius:20px}
+.empty{grid-column:1/-1;border:1px dashed #555;border-radius:18px;padding:24px;text-align:center;color:var(--muted);font-size:13px}
+.note{font-size:11px;color:#8e9098;line-height:1.5;margin-top:18px}
+dialog{border:1px solid #444;background:#1b1d22;color:#fff;border-radius:22px;width:min(92%,440px);padding:20px;max-height:90vh;overflow:auto}
+dialog::backdrop{background:#000b}dialog h3{margin:0 0 16px}
+label{display:block;font-size:12px;color:#c4c5cb;margin:13px 0 6px}
+input,select{width:100%;border:1px solid #454750;background:#111216;color:white;border-radius:12px;padding:12px;font-size:16px}
+.actions{display:flex;gap:9px;margin-top:18px}.actions button{flex:1}.secondary{background:#34363e;color:white}.danger{background:#612d34;color:#fff}
+@media(max-width:360px){.grid{gap:9px}.card{min-height:128px;padding:11px}.balance{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top"><div><div class="kicker">PERSONAL FINANCE</div><div class="title">My Wallet</div></div><button id="addBtn">＋ Add Card</button></header>
+ <section class="summary">
+  <div class="label">TOTAL BALANCE</div><div class="total" id="total">₱0.00</div>
+  <div class="totals"><div class="mini"><small>Cards</small><strong id="count">0</strong></div><div class="mini"><small>Currency totals</small><strong id="currencyCount">0</strong></div></div>
+ </section>
+ <div class="toolbar"><h2>My Cards</h2><span class="muted">Tap ⋯ to edit</span></div>
+ <section class="grid" id="cards"></section>
+ <p class="note">Balances are entered manually and are not connected to your bank or e-wallet. Your card details are not requested. Data is saved in this browser on this device. Avoid adding card numbers, CVV, PINs, or passwords.</p>
+</div>
+<dialog id="editor">
+ <h3 id="dialogTitle">Add a card</h3>
+ <form id="cardForm">
+  <input type="hidden" id="cardId">
+  <label for="name">Card / account name</label><input id="name" maxlength="28" placeholder="e.g. PNB" required>
+  <label for="amount">Balance</label><input id="amount" type="number" min="0" step="0.01" placeholder="0.00" required>
+  <label for="currency">Currency</label><select id="currency"><option>PHP</option><option>TWD</option><option>USD</option></select>
+  <label for="photo">Card picture (optional)</label><input id="photo" type="file" accept="image/*">
+  <div class="actions"><button type="button" class="secondary" id="cancelBtn">Cancel</button><button type="submit">Save Card</button></div>
+  <div class="actions"><button type="button" class="danger" id="deleteBtn" style="display:none">Delete Card</button></div>
+ </form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const key='my-wallet-cards-v1';
+let cards=JSON.parse(localStorage.getItem(key)||'[]');
+let pendingPhoto=null;
+const colors=[['#1649a0','#071b50'],['#0874d1','#003c91'],['#e96512','#a52d08'],['#164f45','#071e25'],['#24252c','#090a0d'],['#5b318f','#17152f']];
+function save(){localStorage.setItem(key,JSON.stringify(cards));render()}
+function money(n,c){try{return new Intl.NumberFormat('en-US',{style:'currency',currency:c,minimumFractionDigits:2}).format(Number(n)||0)}catch{return c+' '+Number(n||0).toFixed(2)}}
+function render(){
+ $('count').textContent=cards.length;
+ const sums={};cards.forEach(x=>sums[x.currency]=(sums[x.currency]||0)+Number(x.amount||0));
+ $('currencyCount').textContent=Object.keys(sums).length;
+ const keys=Object.keys(sums);
+ $('total').textContent=keys.length===0?'₱0.00':keys.length===1?money(sums[keys[0]],keys[0]):'Multiple currencies';
+ $('total').title=keys.map(k=>money(sums[k],k)).join(' · ');
+ $('cards').innerHTML='';
+ if(!cards.length){$('cards').innerHTML='<div class="empty">No cards yet.<br>Tap “＋ Add Card” to add your first card.</div>';return}
+ cards.forEach((x,i)=>{
+  const el=document.createElement('article');el.className='card';el.style.setProperty('--c1',colors[i%colors.length][0]);el.style.setProperty('--c2',colors[i%colors.length][1]);
+  if(x.photo){const im=document.createElement('img');im.src=x.photo;im.alt='';el.appendChild(im)}
+  const nm=document.createElement('div');nm.className='card-name';nm.textContent=x.name;el.appendChild(nm);
+  const bottom=document.createElement('div');bottom.className='card-bottom';
+  const info=document.createElement('div');const lab=document.createElement('div');lab.className='balance-label';lab.textContent='BALANCE';const bal=document.createElement('div');bal.className='balance';bal.textContent=money(x.amount,x.currency);info.append(lab,bal);
+  const edit=document.createElement('button');edit.className='dots';edit.type='button';edit.textContent='⋯';edit.setAttribute('aria-label','Edit '+x.name);edit.onclick=()=>openEditor(x.id);
+  bottom.append(info,edit);el.appendChild(bottom);$('cards').appendChild(el);
+ });
+}
+function openEditor(id=null){
+ const x=cards.find(c=>c.id===id);$('cardForm').reset();pendingPhoto=null;$('cardId').value=x?.id||'';$('name').value=x?.name||'';$('amount').value=x?.amount??'';$('currency').value=x?.currency||'PHP';$('dialogTitle').textContent=x?'Edit card':'Add a card';$('deleteBtn').style.display=x?'block':'none';$('editor').showModal();
+}
+$('addBtn').onclick=()=>openEditor();$('cancelBtn').onclick=()=>$('editor').close();
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2*1024*1024){alert('Please choose an image smaller than 2 MB.');e.target.value='';return}pendingPhoto=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})};
+$('cardForm').onsubmit=e=>{e.preventDefault();const id=$('cardId').value;const old=cards.find(c=>c.id===id);const item={id:id||String(Date.now()),name:$('name').value.trim(),amount:Number($('amount').value),currency:$('currency').value,photo:pendingPhoto??old?.photo??''};if(old)cards=cards.map(c=>c.id===id?item:c);else cards.push(item);save();$('editor').close()};
+$('deleteBtn').onclick=()=>{const id=$('cardId').value;if(confirm('Delete this card?')){cards=cards.filter(c=>c.id!==id);save();$('editor').close()}};
+render();
+</script>
+</body></html>

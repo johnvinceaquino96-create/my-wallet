@@ -87,5 +87,58 @@ $('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2
 $('cardForm').onsubmit=e=>{e.preventDefault();const id=$('cardId').value;const old=cards.find(c=>c.id===id);const item={id:id||String(Date.now()),name:$('name').value.trim(),amount:Number($('amount').value),currency:$('currency').value,photo:pendingPhoto??old?.photo??''};if(old)cards=cards.map(c=>c.id===id?item:c);else cards.push(item);save();$('editor').close()};
 $('deleteBtn').onclick=()=>{const id=$('cardId').value;if(confirm('Delete this card?')){cards=cards.filter(c=>c.id!==id);save();$('editor').close()}};
 render();
+// BACKUP AND RESTORE
+function backupWallet(){
+ const data=JSON.stringify(cards,null,2);
+ const blob=new Blob([data],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;
+ a.download='my-wallet-backup.json';
+ a.click();
+ URL.revokeObjectURL(url);
+}
+function restoreWallet(file){
+ const reader=new FileReader();
+ reader.onload=e=>{
+  try{
+   const data=JSON.parse(e.target.result);
+   if(!Array.isArray(data))throw new Error();
+   if(!confirm('Restore backup? This will replace your current cards.'))return;
+   cards=data;
+   save();
+   alert('Wallet restored successfully!');
+  }catch{
+   alert('Invalid backup file.');
+  }
+ };
+ reader.readAsText(file);
+}
+  // BACKUP AND RESTORE BUTTONS
+const backupArea=document.createElement('div');
+backupArea.style.cssText='display:flex;gap:10px;margin:16px 0;justify-content:center;flex-wrap:wrap;';
+
+const backupBtn=document.createElement('button');
+backupBtn.textContent='⬇ Backup Wallet';
+backupBtn.type='button';
+backupBtn.onclick=backupWallet;
+
+const restoreBtn=document.createElement('button');
+restoreBtn.textContent='⬆ Restore Wallet';
+restoreBtn.type='button';
+
+const restoreInput=document.createElement('input');
+restoreInput.type='file';
+restoreInput.accept='.json,application/json';
+restoreInput.style.display='none';
+
+restoreBtn.onclick=()=>restoreInput.click();
+restoreInput.onchange=()=>{
+ if(restoreInput.files[0])restoreWallet(restoreInput.files[0]);
+ restoreInput.value='';
+};
+
+backupArea.append(backupBtn,restoreBtn,restoreInput);
+document.body.prepend(backupArea);
 </script>
 </body></html>
